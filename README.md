@@ -34,9 +34,10 @@ Plans the task the way you'd want it built. Before designing anything, Claude re
 - **design decisions**: each clean-code and modularity decision, the rule it applies and the step it lands in, so you can see where the skills shaped the plan;
 - **not building**: what the plan deliberately leaves out, one line each, so you can veto a cut;
 - a **file map**: every new or changed file, the one concept it holds, its measured current size and its expected size, with any file that would grow too big split as part of the plan;
+- **complexity**: which signals the plan hits (a public API, data or migrations; a security surface; a new module others depend on; wide reach; concurrency or state; a real design choice), which decides how it's reviewed;
 - in **every step**: *structure* (files touched, what gets extracted), *code* (the functions and types, each named for one job), *reuses* (what it uses instead of writing new code, or "nothing to reuse" and what was checked), *errors* (how failures are handled and where) and *tests* (named for the behavior they prove).
 
-Claude then checks the plan itself and has the `plan-reviewer` agent attack it (Opus, high effort), folding the fixes into the steps and adding a short review summary. A second round runs when a blocking finding was fixed or disputed, so a dispute is settled by a reviewer, not by the plan's author. If the agent isn't loaded yet (right after a plugin update, before a restart), a general-purpose subagent reads its file and acts as it. The review is skipped for trivial plans or with "no plan review". The plan ends with a quality-suite pass as the quality gate, which Claude runs by invoking `dev-flow:quality-suite`: lite when the plan is small and contained, the full suite otherwise or when the change is risky, with the reason given; you approve it with the plan.
+Claude then checks the plan itself and has the `plan-reviewer` agent attack it (Opus, high effort), folding the fixes into the steps and adding a short review summary. A plan with two or more complexity signals besides security gets two reviewers in parallel, one on correctness and one on scope and simplicity; a simpler one gets a single reviewer covering everything; a plan that touches a security surface also gets a security reviewer. A second round, one reviewer covering everything, runs when a blocking finding was fixed or disputed, so a dispute is settled by a reviewer, not by the plan's author, and a fix for one focus is checked against the rest. If the agent isn't loaded yet (right after a plugin update, before a restart), a general-purpose subagent reads its file and acts as it. The review is skipped for trivial plans or with "no plan review". The plan ends with a quality-suite pass as the quality gate, which Claude runs by invoking `dev-flow:quality-suite`: lite when the plan is small and contained, the full suite otherwise or when the change is risky, with the reason given; you approve it with the plan.
 
 ```
 /dev-flow:lets-do add CSV export to the reports page
@@ -60,11 +61,11 @@ Runs a piece of work as an [agent team](https://code.claude.com/docs/en/agent-te
 1. The lead finds the work (your task, a plan file, or the plan already in the conversation) and splits it into **workstreams**, by concern, the way you'd split tickets across a team. Workstreams can share files, since each implementer works in its own worktree; two workstreams never rewrite the same existing logic (adding side by side is fine), and each can be built without waiting on another one's unfinished code. Work that others depend on runs first, and they start as soon as it's merged.
 2. It writes down the contracts where workstreams meet, sizes the team, has `plan-reviewer` check the breakdown (every file covered, shared files listed, no design collisions, contracts complete, each workstream bounded), and shows you the breakdown with the review's summary before spawning anyone.
 3. Each workstream gets a **planner** teammate (Opus, high effort). The planner follows lets-do for its workstream and gives the plan a second correctness pass.
-4. A **reviewer** teammate (Opus, high effort) then attacks each plan independently: wrong assumptions about the code, missed edge cases, contract breaks, vague structure or names, over-engineering. It works through graded findings with the planner in at most two rounds, and the lead settles anything still disputed. The lead then reviews all the plans together for consistency across workstreams.
+4. **Reviewer** teammates (Opus, high effort) then attack each plan independently, chosen by its complexity as in lets-do (one reviewer, or correctness and scope reviewers, plus security when the plan touches a security surface): wrong assumptions about the code, missed edge cases, contract breaks, vague structure or names, over-engineering. Each works through its graded findings with the planner in at most two rounds; when several reviewed and a blocking finding was fixed, a final reviewer checks the fixes against every lens. The lead settles anything still disputed. The lead then reviews all the plans together for consistency across workstreams.
 5. Each workstream then gets an **implementer** teammate (medium effort). The implementer builds the plan in its own worktree, runs quality-suite on it and commits on its own branch.
 6. The lead checks each branch against its plan (file map, design decisions, contracts), and merges the approved ones one at a time as they're ready, like a merge queue, testing each merge. A branch that conflicts or breaks the tests goes back to its implementer to rebase and fix, twice at most (trivial conflicts don't count). A workstream that can't be settled stays on its branch as **needs-human**, with the decision you need to make; the rest still merge. Pushing and opening a PR are left to you.
 
-The planners, the plan reviewer and the implementers' quality-suite all apply lets-do's smallest-complete-change rules, and the report lists each workstream's cuts. "question the scope" makes the lead push back on parts of the task at the confirmation, before spawning anyone.
+The planners, the plan reviewers and the implementers' quality-suite all apply lets-do's smallest-complete-change rules, and the report lists each workstream's cuts. "question the scope" makes the lead push back on parts of the task at the confirmation, before spawning anyone.
 
 ```
 /dev-flow:team-do implement the plan above
@@ -79,11 +80,11 @@ The planners, the plan reviewer and the implementers' quality-suite all apply le
 
 The argument is free text: the work plus any options, in plain words.
 
-- **Team size**: "N teammates" caps how many workstreams run at once (each runs a planner, then an implementer, plus a reviewer while its plan is reviewed). Without it, the lead runs up to 5 at once and starts the rest as slots free. A workstream waits only for the workstreams it depends on, never for unrelated ones. If only one workstream can run at a time, it says a team isn't worth it and points you to lets-do.
+- **Team size**: "N teammates" caps how many workstreams run at once (each runs a planner, then an implementer, plus one to three reviewers while its plan is reviewed, so up to four teammates per workstream for a while). Without it, the lead runs up to 5 at once and starts the rest as slots free. A workstream waits only for the workstreams it depends on, never for unrelated ones. If only one workstream can run at a time, it says a team isn't worth it and points you to lets-do.
 - **Workstreams**: name them ("one per module", "frontend / backend / tests") and the lead uses yours instead of its own split.
 - **Models**: name one per role ("Sonnet for implementation", "Opus for everything").
 - **Effort** comes from the agent definitions in `agents/` and can't be changed per run. It applies to in-process teammates only; split-pane teammates use the lead's effort.
-- **"no plan review"** drops the reviewer; plans go straight to the lead after the planner's second pass.
+- **"no plan review"** drops the reviewers; plans go straight to the lead after the planner's second pass.
 - **"just go"** skips the confirmation. **"integrate on a separate branch"** runs the merge queue in the lead's own worktree on a new `team/...` branch, so your checkout and branch are never touched; `git switch team/...` to see the result.
 
 Requirements and tips:
@@ -206,8 +207,8 @@ dev-flow ships four agents in `agents/`:
 
 | Agent | Model, effort | Job |
 |---|---|---|
-| `dev-flow:workstream-planner` | Opus, high | Plans one workstream with lets-do, second correctness pass, answers the reviewer |
-| `dev-flow:plan-reviewer` | Opus, high | Attacks a plan independently, including anything it builds that the task doesn't need, and reports a verdict; used by lets-do and team-do; read-only (no Edit or Write, except as a split-pane teammate or the fallback agent) |
+| `dev-flow:workstream-planner` | Opus, high | Plans one workstream with lets-do, second correctness pass, answers the reviewers |
+| `dev-flow:plan-reviewer` | Opus, high | Attacks a plan independently, optionally with one focus (correctness, scope and simplicity, or security), including anything it builds that the task doesn't need, and reports a verdict; used by lets-do and team-do; read-only (no Edit or Write, except as a split-pane teammate or the fallback agent) |
 | `dev-flow:change-reviewer` | Opus, high | Reviews a finished change for what the chain missed, including code that didn't need to exist; used by quality-suite; read-only (no Edit or Write, except as a split-pane teammate or the fallback agent) |
 | `dev-flow:workstream-implementer` | lead's model, medium | Builds the approved plan in its own worktree, runs quality-suite, commits on its branch, and rebases it when it conflicts; used by team-do and team-do-pr |
 
@@ -219,7 +220,7 @@ must not touch src/reports/, base commit HEAD, skills directory <path>/skills,
 write the plan to /tmp/export-plan.md
 ```
 
-lets-do runs the reviewer for you on every non-trivial plan. You can also point it at any plan directly; when its brief names no planner, it runs standalone and returns its graded findings and verdict to you.
+lets-do runs the reviewers for you on every non-trivial plan. You can also point it at any plan directly; when its brief names no planner, it runs standalone and returns its graded findings and verdict to you.
 
 ```
 use the dev-flow:plan-reviewer agent on /tmp/export-plan.md: goal is CSV export

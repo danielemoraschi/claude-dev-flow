@@ -109,6 +109,8 @@ Decide from what the diff touches. Run `security-review` with the Skill tool whe
 - network requests, CORS, CSP, cookies, webhooks
 - new or upgraded dependencies, build or CI configuration
 
+lets-do's Complexity security signal mirrors this list; change both together.
+
 Skip it for pure refactors, internal logic, tests, styling and docs, and say in the report that you skipped it and why.
 
 ## 4. /code-review high --fix
