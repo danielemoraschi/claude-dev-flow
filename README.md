@@ -49,7 +49,7 @@ Claude then checks the plan itself and has the `plan-reviewer` agent attack it (
 ```
 
 - Anything in the task overrides the defaults: "ignore code-modularizer", "skip clean-code", "no quality-suite", "no plan review", "question the scope" (it pushes back on parts of the task the need doesn't justify before planning).
-- It plans the smallest complete change: for each piece it takes the first option that fully works (not building it at all, something already in the codebase, the standard library, an installed dependency, one line, and only then new code), while still reaching every caller, test and fixture the change breaks. It never cuts validation, error handling, security or accessibility.
+- It plans the smallest complete change: for each piece it takes the first option that fully works (not building it at all, something already in the codebase, the standard library, an installed dependency, one line, and only then new code), while still reaching every caller, test and fixture the change breaks. It never cuts validation, error handling, security or accessibility. It fixes root causes: a workaround only when the cause is out of reach or you agree, listed as a follow-up. And every plan tells whoever implements it to stop and get the plan revised (re-reviewed, with your OK) if the code shows a design decision, the file map or a contract is wrong.
 - The project's CLAUDE.md wins over the generic advice (file-size limits, layering, naming).
 - With no task, it asks what to do.
 
@@ -137,7 +137,7 @@ Runs the pre-merge chain on the current branch's changes, end to end, without st
 4. `/code-review high --fix`
 5. clean-code
 6. independent verification: a `change-reviewer` agent that didn't write the code looks for what the chain missed
-7. lint, typecheck and tests
+7. lint, typecheck and tests, then, when the change is user-visible and the project can be run, a quick check that it works (a skipped or failed attempt doesn't block, wrong behaviour that can't be fixed does; skipped inside team-do implementers)
 
 Steps 1–5 each run again while they keep finding material issues, up to 3 passes. Steps 1 and 5 can use fresh subagents for repeat passes and large diffs; simplify, security-review and code-review start their own review agents, so they always run in the main thread. Step 6 looks where a self-run, diff-focused review doesn't: claims in the plan, docs and copy against what the code does, tests that can't fail, effects on code the change didn't write, failure paths, duplication, and whether the findings the chain declined deserved it. You fix what it finds or dispute it; a second round runs when anything blocking or should-fix was fixed or disputed, and a blocking finding still held makes the run INCOMPLETE. It's skipped for trivial diffs or with "no verification". When it hands back, only commit and merge are left.
 
@@ -207,8 +207,8 @@ dev-flow ships four agents in `agents/`:
 | Agent | Model, effort | Job |
 |---|---|---|
 | `dev-flow:workstream-planner` | Opus, high | Plans one workstream with lets-do, second correctness pass, answers the reviewer |
-| `dev-flow:plan-reviewer` | Opus, high | Attacks a plan independently, including anything it builds that the task doesn't need, and reports a verdict; used by lets-do and team-do |
-| `dev-flow:change-reviewer` | Opus, high | Reviews a finished change for what the chain missed, including code that didn't need to exist; used by quality-suite |
+| `dev-flow:plan-reviewer` | Opus, high | Attacks a plan independently, including anything it builds that the task doesn't need, and reports a verdict; used by lets-do and team-do; read-only (no Edit or Write, except as a split-pane teammate or the fallback agent) |
+| `dev-flow:change-reviewer` | Opus, high | Reviews a finished change for what the chain missed, including code that didn't need to exist; used by quality-suite; read-only (no Edit or Write, except as a split-pane teammate or the fallback agent) |
 | `dev-flow:workstream-implementer` | lead's model, medium | Builds the approved plan in its own worktree, runs quality-suite, commits on its branch, and rebases it when it conflicts; used by team-do and team-do-pr |
 
 The planner and implementer are written as teammates for team-do. Each expects a brief from a lead (goal, files with shared ones marked, contracts, base commit, the plugin's skills directory, paths) and reports back to that lead. You can still use them directly as subagents if you give them that brief yourself:

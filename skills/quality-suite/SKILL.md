@@ -29,7 +29,7 @@ A step counts only when it ran the way it's defined; doing its work yourself in 
 
 Reading the diff and fixing things yourself instead of a step is not running it. Skips come in two kinds:
 
-- **Rule-based skips**, which the steps allow: step 1 in lite with no oversized file, step 3 with no security surface, step 6 for a trivial diff, in lite or with "no verification", and step 7 for a command the project doesn't define (name which). They keep the run COMPLETE.
+- **Rule-based skips**, which the steps allow: step 1 in lite with no oversized file, step 3 with no security surface, step 6 for a trivial diff, in lite or with "no verification", and step 7 for a command the project doesn't define (name which), and step 7's behaviour check as step 7 describes. They keep the run COMPLETE.
 - **Couldn't-run skips**: a step not run as defined, because the skill isn't available, it errored, a command exists but wasn't run, or its work was done some other way. For steps 2, 4, 5 and 7, and step 3 when the diff calls for it, the run is INCOMPLETE ("INCOMPLETE: step 2 simplify not available"), and the user decides whether to merge anyway. For steps 1 and 6, list it as "skipped (couldn't run)" with the reason; the run can still be COMPLETE.
 
 `simplify`, `code-review` and `security-review` are built into Claude Code; `code-modularizer` and `clean-code` ship with this plugin. Use the built-in `code-review` (the one that takes `high --fix`), not a plugin's like `code-review:code-review`, which reviews pull requests differently.
@@ -128,14 +128,16 @@ Skipped in lite mode.
 The steps so far ran in your own stream: you fixed what they found and decided what to decline. Now have someone who didn't write the code look for what the chain missed, and sign off.
 
 1. Skip this for a trivial diff (one file, under about 20 changed lines), or when the request says "no verification"; say which in the report.
-2. Start the `dev-flow:change-reviewer` agent as a subagent, without a `name` (with agent teams enabled, a named subagent launches as a teammate). Its brief: the scope (base, range or changed paths, and whether uncommitted changes are included), the plan or task from step 0, the skills directory `${CLAUDE_SKILL_DIR}/..`, and a summary of this run so far: passes per step and every finding declined, with why. If that agent type isn't available in this session (a plugin update only loads agents after a restart), start an unnamed general-purpose subagent instead, told to read `${CLAUDE_SKILL_DIR}/../../agents/change-reviewer.md` and act as that agent, with the same brief. If neither is possible, say verification was skipped and why.
+2. Start the `dev-flow:change-reviewer` agent as a subagent, without a `name` (with agent teams enabled, a named subagent launches as a teammate). Its brief: the scope (base, range or changed paths, and whether uncommitted changes are included), the plan or task from step 0, the skills directory `${CLAUDE_SKILL_DIR}/..`, and a summary of this run so far: passes per step and every finding declined, with why. If that agent type isn't available in this session (a plugin update only loads agents after a restart), start an unnamed general-purpose subagent instead, told to read `${CLAUDE_SKILL_DIR}/../../agents/change-reviewer.md` and act as that agent, including its tool limits (don't edit, write or create files), with the same brief. If neither is possible, say verification was skipped and why.
 3. Fix each blocking and should-fix finding in place, or dispute it with a reason grounded in the code. Fix the nits that are clearly right.
 4. If any blocking or should-fix finding was fixed or disputed, start a fresh reviewer the same way, adding round 1's findings and your response to each. Two rounds at most. If the user asks for another review pass, start a fresh change-reviewer whose brief says the user asked for it, with the earlier rounds' findings; it's extra to the two rounds. Handle its findings as in items 3 and 5 (a blocking finding you dispute goes to the user), then rerun step 7 and update the report if anything changed.
 5. A blocking finding still held after the last round makes the run INCOMPLETE. Should-fix findings still held go in the report, for the user to decide.
 
 ## 7. Verify
 
-Run the project's lint, typecheck and test commands (from CLAUDE.md or `package.json`/equivalent) so the fixes from the chain are proven not to break anything. Run the full suite after the last code change, not just the tests near it; if you change anything after verifying (a lint fix, a new test), verify again. If something fails, fix it and rerun; report anything you could not fix with its output.
+Run the project's lint, typecheck and test commands (from CLAUDE.md or `package.json`/equivalent) so the fixes from the chain are proven not to break anything. Run the full suite after the last code change, not just the tests near it; if you change anything after verifying (a lint fix, a new test), verify again. If something fails, fix it and rerun; report anything you could not fix with its output. A failure you couldn't fix makes the run INCOMPLETE.
+
+Then, if the change is user-visible and the project can be run (a dev server, a CLI, an app), show it works: run it with local or test data only and no external side effects, on a free port and in the background, exercise the changed behaviour once, and stop everything you started. Wrong behaviour is a failure: fix it and rerun step 7. Skip the check, with the reason, when the project can't be run here, the change has no visible behaviour, running it would touch real services, or this suite runs inside a team-do implementer (parallel worktrees would clash). A failed attempt (it won't start, it needs a login) goes in the report with its reason. A skipped or failed attempt never makes the run INCOMPLETE; wrong behaviour you couldn't fix does, like any other step 7 failure. The check runs in lite too.
 
 ## Ground rules
 
@@ -145,7 +147,7 @@ Run the project's lint, typecheck and test commands (from CLAUDE.md or `package.
 
 ## Report
 
-Only once every step has run (or been deliberately skipped), end with a short summary. Its first line is the status: "COMPLETE, ready to commit and merge", or "INCOMPLETE" with the pending steps and the blocker; in lite mode, "COMPLETE (lite)" or "INCOMPLETE (lite)". It's COMPLETE only if steps 2, 4, 5 and 7 each have a line saying how they ran or a rule-based skip, step 3 ran or had a rule-based skip, and steps 1 and 6 ran or have a skip line with its reason.
+Only once every step has run (or been deliberately skipped), end with a short summary. Its first line is the status: "COMPLETE, ready to commit and merge", or "INCOMPLETE" with the pending steps and the blocker; in lite mode, "COMPLETE (lite)" or "INCOMPLETE (lite)". It's COMPLETE only if steps 2, 4, 5 and 7 each have a line saying how they ran or a rule-based skip, step 3 ran or had a rule-based skip, and steps 1 and 6 ran or have a skip line with its reason, and nothing in step 7 is left failing.
 
 Say a change went through the quality suite only when this report says COMPLETE.
 
@@ -153,4 +155,4 @@ Say a change went through the quality suite only when this report says COMPLETE.
 - per step: how it ran ("Skill: simplify, 2 passes", "Skill: clean-code, 3 fixes", "agent: change-reviewer, 1 round", "ran: npm test") or the skip and its kind ("skipped (rule): no security surface", "skipped (couldn't run): code-review errored"), why it stopped (settled, or hit the cap), and what it changed. A step with no such line didn't run
 - findings left unfixed or declined, with the reason, especially from code-review; in lite mode, a material leftover from a single pass is listed with "consider the full suite"
 - verification: rounds, verdict, findings by grade, what was fixed, and what's still held and why
-- verify: commands run and their result
+- verify: commands run and their result; the behaviour check (how it was exercised) or why it was skipped
