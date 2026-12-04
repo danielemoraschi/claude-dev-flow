@@ -76,6 +76,7 @@ The planners, the plan reviewers and the implementers' quality-suite all apply l
 /dev-flow:team-do the plan above; Sonnet for implementation, just go
 /dev-flow:team-do the plan above, integrate on a separate branch
 /dev-flow:team-do small refactor across three packages, no plan review
+/dev-flow:team-do resume
 ```
 
 The argument is free text: the work plus any options, in plain words.
@@ -86,6 +87,7 @@ The argument is free text: the work plus any options, in plain words.
 - **Effort** comes from the agent definitions in `agents/` and can't be changed per run. It applies to in-process teammates only; split-pane teammates use the lead's effort.
 - **"no plan review"** drops the reviewers; plans go straight to the lead after the planner's second pass.
 - **"just go"** skips the confirmation. **"integrate on a separate branch"** runs the merge queue in the lead's own worktree on a new `team/...` branch, so your checkout and branch are never touched; `git switch team/...` to see the result.
+- **resume** picks up a run whose session ended. The lead keeps `state.md` and the plans in `.claude/team-do/<run>/` in its checkout (never committed), and rebuilds the run from them and git with fresh teammates, once you've ended any old session still running. Run it from that same checkout: reopen the old session, or start one there. Keep the lead session and its checkout (in the desktop app, the session's worktree) until the run is done: removing it removes the run's state.
 
 Requirements and tips:
 
@@ -119,7 +121,10 @@ After you merge any of them, run `continue`. It finds the run's open PRs, retarg
 /dev-flow:team-do-pr add audit logging: frontend / backend / tests as workstreams
 /dev-flow:team-do-pr docs/plans/billing.md, independent PRs
 /dev-flow:team-do-pr continue
+/dev-flow:team-do-pr resume
 ```
+
+`resume` picks up an interrupted run the same way, up to publishing: if some PRs were already opened, it asks again and opens only the missing ones, then `continue` takes over.
 
 It takes team-do's options, and needs:
 

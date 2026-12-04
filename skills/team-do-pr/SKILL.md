@@ -1,15 +1,15 @@
 ---
 name: team-do-pr
-description: Run a team-do agent team, then open one PR per workstream instead of one integrated branch - workstreams whose changes conflict, or that depend on each other, become a stack carrying the rehearsal's conflict fixes; the rest are independent PRs ("independent PRs" opts out of stacking). Opened ready for review after a final confirmation. The lead rehearses the merge queue privately first, so the combined result is proven. Invoked as /dev-flow:team-do-pr followed by the task; /dev-flow:team-do-pr continue later rebases, retargets and restacks what your merges leave behind and says what's ready. Never merges a PR.
+description: Run a team-do agent team, then open one PR per workstream instead of one integrated branch - workstreams whose changes conflict, or that depend on each other, become a stack carrying the rehearsal's conflict fixes; the rest are independent PRs ("independent PRs" opts out of stacking). Opened ready for review after a final confirmation. The lead rehearses the merge queue privately first, so the combined result is proven. Invoked as /dev-flow:team-do-pr followed by the task; /dev-flow:team-do-pr continue later rebases, retargets and restacks what your merges leave behind and says what's ready. /dev-flow:team-do-pr resume picks up an interrupted run, up to publishing. Never merges a PR.
 disable-model-invocation: true
-argument-hint: "[task, plan path, or 'the plan above'] [options] | continue"
+argument-hint: "[task, plan path, or 'the plan above'] [options] | continue | resume [run]"
 ---
 
 # Team do, one PR per workstream
 
 The task: $ARGUMENTS
 
-If the task starts with `continue`, go to **Continue**. Otherwise read `${CLAUDE_SKILL_DIR}/../team-do/SKILL.md` in full and lead it, with the differences below. If it can't be read, stop and say so.
+If the task starts with `continue`, go to **Continue**. If it is `resume`, or `resume <run>` naming an existing run, go to **Resume**. Otherwise read `${CLAUDE_SKILL_DIR}/../team-do/SKILL.md` in full and lead it, with the differences below. If it can't be read, stop and say so.
 
 Each workstream becomes its own PR, the way a team works: you review and merge on GitHub, and `continue` keeps the rest up to date. team-do's merge queue still runs, as a private rehearsal: it proves the workstreams work together, and resolves their conflicts once, before anything is published. Workstreams whose changes conflict, or that depend on each other, become a **stack** (each PR based on the one below it, carrying the rehearsal's fixes); the rest are independent PRs on the base.
 
@@ -25,7 +25,7 @@ Each workstream becomes its own PR, the way a team works: you review and merge o
 - **Step 2**: a workstream that codes against a runtime contract another workstream writes (an endpoint, an event) depends on that writer. With "independent PRs" only, a workstream depends on at most one other, since its PR has one base; fold two dependencies into one foundation workstream (B needing A and C becomes A+C, then B on it).
 - **Step 4**: show each workstream's dependencies and the stacks you expect (from dependencies, and from shared files likely to conflict), saying the final stacks come from the rehearsal. Publishing is confirmed later, once the work exists.
 - **Step 5**, at its start: workstream branch names must be free on `origin` too (`origin/team/<ws>`), not only locally.
-- **Step 5**, throughout: tell every planner and implementer, in its brief: "your PR may be rebuilt on `<base>`, or above only the workstreams it depends on or conflicts with; don't import, call or extend code from a workstream you don't depend on, even if the code you read already has it". Add that to the plan check (5.1). Design collisions are settled as team-do says; with "independent PRs", settle one with a dependency only if the consumer has none yet, otherwise fold the two into one workstream. Record each workstream's merge commit, `M_<x>`.
+- **Step 5**, throughout: tell every planner and implementer, in its brief: "your PR may be rebuilt on `<base>`, or above only the workstreams it depends on or conflicts with; don't import, call or extend code from a workstream you don't depend on, even if the code you read already has it". Add that to the plan check (5.1). Design collisions are settled as team-do says; with "independent PRs", settle one with a dependency only if the consumer has none yet, otherwise fold the two into one workstream. Record each workstream's merge commit, `M_<x>`, in `state.md`, and add to its Run section the repository, the base branch, the base sha from step 0, and the PR marker's run id (`<short-task-name>-<short base sha>`).
 - **Step 6** is replaced by the three parts below. Still ask every remaining teammate to shut down, keep NEEDS-HUMAN worktrees and branches, and clean up however the run ends, as team-do does.
 
 ## Build the PR branches
@@ -35,13 +35,13 @@ Each workstream becomes its own PR, the way a team works: you review and merge o
 - Y links to every earlier workstream that changed one of them. A workstream's changed files are `git log --no-renames --name-only --format= M_X^1..M_X^2` (every commit, both sides of a rename).
 - Y also links to every workstream it depends on.
 
-Each connected group, in merge order, is one stack: a straight line, so if C links to both A and E, all three are one stack. A workstream with no links is an independent PR.
+Each connected group, in merge order, is one stack: a straight line, so if C links to both A and E, all three are one stack. A workstream with no links is an independent PR. Record the stacks, each member in order with its target, in `state.md`, clearing any rebuilt shas recorded before (a rebuild with new stacks starts over).
 
 **Rebuild**, in merge order, so each branch holds only its own commits (in the rehearsal, exactly `M_<x>^1..team/<x>`, conflict fixes included):
 - In a worktree on `team/<x>`, start from its rehearsal tip, `git reset --hard M_<x>^2`, so a re-run never replays an earlier rebuild; then `git rebase --reapply-cherry-picks --onto <target> M_<x>^1 team/<x>`. The target is the previous member of its stack, already rebuilt, or `origin/<base>` for the first member and for an independent PR. With "independent PRs", the target is `origin/<base>` or `team/<dep>` for its one dependency. `--reapply-cherry-picks` keeps a commit identical to another workstream's (the same lockfile regeneration, say).
-- Then run the project's install, code generation, lint, typecheck and tests there. It's red only for failures not in team-do's baseline.
+- Then run the project's install, code generation, lint, typecheck and tests there. It's red only for failures not in team-do's baseline. Once a member is rebuilt and green, record its sha in `state.md`.
 - A conflict: `git rebase --abort`, then hand the exact rebase command over. Red after a clean rebuild: hand over the failing output, and say explicitly not to rebase. Either way the handover goes to a `dev-flow:workstream-implementer` subagent, without a `name`, started at "When the lead sends your branch back" in subagent mode, with the worktree path, the plan path, the skills directory (the parent of this skill's base directory) and the target as its integration branch. On its report, start a `dev-flow:change-reviewer` subagent yourself on each resolution it didn't call mechanical. Send its blocking and should-fix findings to a fresh implementer subagent on the same worktree to fix or dispute, and decide disputes yourself; you don't edit the code. Two implementer hand-backs in all, then hold that workstream as NEEDS-HUMAN.
-- **A held workstream stops its stack**: the members below it are opened; it and every member above it are held as NEEDS-HUMAN (blocked by it), their `team/*` branches left as the rehearsal made them, not rebuilt (`git branch -f team/<x> M_<x>^2` for any rebuilt in an earlier pass). Its dependents are held in either mode.
+- **A held workstream stops its stack**: the members below it are opened; it and every member above it are held as NEEDS-HUMAN (blocked by it), their `team/*` branches left as the rehearsal made them, not rebuilt (`git branch -f team/<x> M_<x>^2` for any rebuilt in an earlier pass). Its dependents are held in either mode. Record each held one in `state.md` as NEEDS-HUMAN, its note starting `held at Build:` with why.
 
 ## Confirm and open
 
@@ -53,8 +53,8 @@ Each connected group, in merge order, is one stack: a straight line, so if C lin
    - first, a status line: "**Stack: waiting on #N.** Merge this only when this line says Ready; `/dev-flow:team-do-pr continue` updates it." for a stacked PR above the first, "**Ready**" for a stack's first PR, or "**Ready** (independent)". For a stacked PR, add that its CI may not run until it targets `<base>`;
    - the goal and what changed, the cuts (the plan's Not building), the quality-suite and plan-check results;
    - the plan, in a collapsed `<details>` block; leave it out, with a note, if the body would pass 60,000 characters;
-   - last, a hidden marker: `<!-- team-do-pr run=<short-task-name>-<short base sha> base=<base> ws=<workstream> stacked-on=<previous member, or its dependency with independent PRs, or none> -->`. It's how `continue` finds the run.
-4. Clean up, however the run ended: remove the worktrees (the integration worktree and every workstream's, except NEEDS-HUMAN ones); keep the local `team/*` branches. Once the PRs are open, delete the rehearsal integration branch (`git branch -D`: its work is in the PR branches), unless a workstream was held at Build: then keep it, since it's the only record of where each held workstream's own commits start, and list it in the report with each held workstream's `M_<x>^1` and `M_<x>^2` and the rebuild command. Never merge into the base.
+   - last, a hidden marker: `<!-- team-do-pr run=<run id> base=<base> ws=<workstream> stacked-on=<previous member, or its dependency with independent PRs, or none> -->`. It's how `continue` finds the run.
+4. Clean up, however the run ended: remove the worktrees (the integration worktree and every workstream's, except NEEDS-HUMAN ones); keep the local `team/*` branches. Once the PRs are open, delete the rehearsal integration branch (`git branch -D`: its work is in the PR branches), unless a workstream was held at Build: then keep it, since it's the only record of where each held workstream's own commits start, and list it in the report with each held workstream's `M_<x>^1` and `M_<x>^2` and the rebuild command. Never merge into the base. Then set the run stage in `state.md` to done, after a declined publish too.
 
 ## Report
 
@@ -62,7 +62,21 @@ team-do's report, with these changes:
 - The status line: "COMPLETE: N PRs open against `<base>`, ready for review", "PARTIAL: N PRs open, K need you", or "INCOMPLETE" with the blocker (a declined push included).
 - Each workstream's PR link in its line, grouped by stack.
 - How to merge: each stack bottom-up, and a PR only once its status line says Ready (run `continue` after each merge to update the next one); stacks and independent PRs in any order relative to each other. GitHub may retarget a stacked PR to `<base>` on its own when its parent's branch is deleted; that doesn't make it ready.
+- The run directory line, as team-do's report has it.
 - Last line: "After you merge any of them, run `/dev-flow:team-do-pr continue`."
+
+## Resume
+
+Picks up a run whose session ended, up to publishing. Read `${CLAUDE_SKILL_DIR}/../team-do/SKILL.md` in full (if it can't be read, stop and say so) and follow its Resume, with these differences:
+
+- **Step 0**: rerun this skill's step 0 checks, except the check that `HEAD` equals `origin/<base>`: the run has already started. `<base>` and the repository are the recorded ones, not the current branch, and wherever this skill says `origin/<base>`, use the recorded base sha, so the run goes on as it would have uninterrupted. Skip step 5's "free on `origin`" check.
+- This skill's step 5 differences still apply to every fresh planner and implementer.
+- **If the rehearsal hadn't finished**: carry on as team-do's Resume says, then Build. Once the rehearsal is done, team-do's "go straight to Finish" means Build here, since this skill replaces Finish.
+- **Held at Build**: team-do's Resume step 4 doesn't turn a workstream whose note says `held at Build:` back into merged, though its `M_<x>` is on the rehearsal branch; it stays NEEDS-HUMAN.
+- **Before Build**, find this run's PRs with Continue's step 1 lookup, but `--state all`, keeping those whose body has the recorded run id in its marker (`run=<run id>`); one already merged or closed counts as published.
+- **In Build**: use the recorded stacks. Never reset or rebuild a published member, whatever its local tip. Keep each member whose `team/<x>` equals its recorded rebuilt sha, skip held members, and carry on from the first member left. An unpublished member above a published one whose `team/<x>` isn't its recorded rebuilt sha is held as needing you, and so is the rest of its stack: `continue` restacks it once you've sorted the published one.
+- **In Confirm and open**: ask the confirmation again, saying which PRs are already open, then push and open only the rest. A push refused because `origin/team/<x>` moved means that PR needs you.
+- **Every PR already open**: run Confirm and open's step 4 (cleanup, which sets the run stage to done), then the Report, pointing the user to `continue`.
 
 ## Continue
 

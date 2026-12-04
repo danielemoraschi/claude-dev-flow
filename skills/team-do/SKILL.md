@@ -1,13 +1,15 @@
 ---
 name: team-do
-description: Split a piece of work into parallel workstreams and run them with an agent team - you lead and coordinate; each workstream is planned by a teammate on Opus at high effort using lets-do, given a second correctness pass and an independent adversarial review, then implemented by a teammate at medium effort in its own worktree and validated with quality-suite, then merged one at a time through a queue, rebasing on conflict or failing checks. Works out the workstreams and team size from the task or the plan already in the conversation. Invoked as /dev-flow:team-do followed by the task or a pointer to the plan; anything the user says in the task overrides these defaults.
+description: Split a piece of work into parallel workstreams and run them with an agent team - you lead and coordinate; each workstream is planned by a teammate on Opus at high effort using lets-do, given a second correctness pass and an independent adversarial review, then implemented by a teammate at medium effort in its own worktree and validated with quality-suite, then merged one at a time through a queue, rebasing on conflict or failing checks. Works out the workstreams and team size from the task or the plan already in the conversation. Invoked as /dev-flow:team-do followed by the task or a pointer to the plan; anything the user says in the task overrides these defaults. `/dev-flow:team-do resume` picks up an interrupted run.
 disable-model-invocation: true
-argument-hint: "[task, plan path, or 'the plan above'] [options in plain words, e.g. 4 teammates]"
+argument-hint: "[task, plan path, or 'the plan above'] [options in plain words, e.g. 4 teammates] | resume [run]"
 ---
 
 # Team do
 
 The task: $ARGUMENTS
+
+If the task is `resume`, or `resume <run>` naming an existing run, go to **Resume**.
 
 ## Options in the task
 
@@ -33,6 +35,7 @@ You are the team lead. You find the workstreams, size the team, brief and review
 - This must be a git repository: workstreams always work in their own worktrees.
 - Worktrees go under `.claude/worktrees/` in the repository. Check it's ignored (`git check-ignore -q .claude/worktrees/` from the repository root); if it isn't, add `.claude/worktrees/` to `"$(git rev-parse --git-common-dir)/info/exclude"` (shared by all worktrees, unlike `.git/info/exclude` inside a linked worktree), which stays local and is never committed, and say so.
 - Workstreams branch from the current `HEAD`, so uncommitted changes don't reach them; neither do untracked local files such as an `.env` or local config. Find the untracked files the tests need (the project's `.worktreeinclude` if it has one, otherwise ask the user) and pass the list to the implementers.
+- Resolve the lead's checkout once, before any `cd`: `git rev-parse --show-toplevel`, as an absolute path. The run directory lives there (step 5), never in the integration worktree.
 - Decide where to integrate, the *integration checkout*:
   - By default, this checkout: on the current branch, or on a new `team/<short-task-name>` if the current branch is the default branch (`main`, `master`, or what CLAUDE.md names). Tracked files must then have no uncommitted changes (`git status --porcelain --untracked-files=no` empty), since you merge here; untracked files are fine. If it isn't clean, ask the user to commit or set the changes aside; never stash or commit them yourself.
   - With a separate branch: a worktree of your own, `.claude/worktrees/team-integration`, on a new `team/<short-task-name>`. This checkout is never touched.
@@ -76,7 +79,16 @@ A team spends many times the tokens of one session, so show the user the breakdo
 
 If step 0 decided on a new integration branch, create it now, with a name that doesn't exist yet and isn't a workstream's: in this checkout `git switch -c team/<short-task-name>`; for a separate branch `git worktree add <repository root>/.claude/worktrees/team-integration -b team/<short-task-name>`, then copy in the untracked local files from step 0 and run the project's install and code generation there. Check each workstream's branch (`team/<workstream>`) and worktree path are free too: a previous run may have left NEEDS-HUMAN ones in place. Rename the workstream if not.
 
-Pick a directory outside the repository for plans (your scratchpad if you have one, otherwise a temp directory), and record each workstream's base commit when its planner starts: the integration branch's commit at that moment (`git rev-parse <integration branch>`).
+Create the run directory `<lead's checkout>/.claude/team-do/<short-task-name>/`, with another name if it exists, and write `<lead's checkout>/.claude/team-do/.gitignore` containing `*` if it isn't there, so nothing in it is ever committed. Each workstream's plan is `<run directory>/plan-<workstream>.md`. Record each workstream's base commit when its planner starts: the integration branch's commit at that moment (`git rev-parse <integration branch>`).
+
+### Keep the run state
+
+Write `<run directory>/state.md` now, and update it whenever a value in it changes, so a later session can resume the run (see Resume). It records only what git can't tell you; git wins where they disagree. After your context is compacted, reread it before you act. Its sections:
+
+- **Run**: the run stage (running, or done); the task in the user's words and its options; the lead's checkout and the integration checkout (absolute paths), the integration branch, the original branch and whether the run created the branch; the run's base commit (the integration branch's commit now); the untracked files the tests need; the baseline's results.
+- **Breakdown**, as confirmed: the workstreams with their goals, files, shared files and dependencies, and the contracts word for word. A contract change rewrites it here.
+- **Workstreams**, one row each: name, stage, base commit, tip, quality-suite status, approval number, rebase rounds, merge commit, and a note (a re-plan finding, why it's NEEDS-HUMAN, what it waits on). The stages: waiting, planning, re-planning (the note holds the finding; the base commit stays the original one; a contract writer paused for a contract change is re-planning too), plan approved, implementing, reported, approved (tip: the approved tip), sent back (tip: the tip it was sent back at), merged, NEEDS-HUMAN.
+- **Decisions**: the user's answers and your rulings, one line each.
 
 ### Plan
 
@@ -84,7 +96,7 @@ Spawn one teammate per workstream with the `dev-flow:workstream-planner` agent t
 
 - the workstream: goal, scope, its files, the shared files with what every workstream changes in each, files it must not touch, and why the workstream exists
 - the contracts with other workstreams, word for word, and which teammate owns each other workstream
-- the base commit, and the path of the plan file to write in the plans directory
+- the base commit, and the path of the plan file to write, `<run directory>/plan-<workstream>.md`
 - where to read the code: the integration checkout, as an absolute path. It may be ahead of the base commit; where that matters, read the base version with `git -C <integration checkout> show <base commit>:<path>`
 - the plugin's skills directory, as an absolute path: the parent of this skill's base directory, resolved (it holds `lets-do/`, `clean-code/` and `code-modularizer/`)
 
@@ -111,7 +123,7 @@ Spawn one teammate per workstream with the `dev-flow:workstream-implementer` age
 - the plan file path, the workstream's files, the shared files with what every workstream changes in each, and the contracts
 - the base commit, the worktree path (`<repository root>/.claude/worktrees/team-<workstream>`, as an absolute path), the branch to create (`team/<workstream>`) and the integration branch's name
 - the untracked local files the tests need (step 0), and where to copy them from
-- the plugin's skills directory and the plans directory, for reviewing a rebase
+- the plugin's skills directory and the run directory, for reviewing a rebase
 - the names of the other implementers running, for questions about contracts
 
 An implementer stays until its branch merges or goes NEEDS-HUMAN; then ask it to shut down. Questions about merged code come to you, since you have its plan. While they work, answer their questions. When an implementer stops because its plan is wrong (a design decision, the file map or a contract), re-plan it: a fresh planner with the old plan, the implementer's finding and the workstream's original base commit (the worktree already holds partial work on it), its review as for any plan, then the cross-workstream check for that plan. Send the revised plan to the waiting implementer, which continues in its worktree. For a contract change, re-plan the workstream that writes the contract too if it hasn't merged (tell its implementer to pause until its revised plan arrives), and send the new contract to it as well as to its consumers; if the writer has merged, give the fresh planner the writer's files that the change needs. If the decision is the user's and they can't answer, tell the implementer to commit its work on its branch as `WIP:`, then hold the workstream as NEEDS-HUMAN. When a teammate needs a decision that is genuinely the user's, ask the user and relay the answer. If a teammate stops early or fails, check its transcript, then redirect it or spawn a replacement for its workstream.
@@ -147,6 +159,7 @@ Do this however the run ends once step 5 has started, including a run that merge
 - With a separate branch, remove the integration worktree last (`git worktree remove`), keeping its branch for the user.
 - If you created the integration branch and nothing merged, delete it (`git branch -d`), switching this checkout back to the original branch first if the branch was created here.
 - Don't push or open a pull request; that's the user's part.
+- Set the run stage in `state.md` to done.
 
 ## Report
 
@@ -160,3 +173,34 @@ End with a short summary. Its first line is the status: "COMPLETE, merged into <
 - integration: the merge order; per workstream, clean or rebased (rounds, resolution mechanical or reviewed); the baseline and each merge's lint/typecheck/test results
 - **follow-ups**: shared files the run pushed past the size limit, and foundation workstreams planners suggested
 - anything left unfixed, and any worktree or branch left behind
+- the run directory, which holds the plans and `state.md`; it's safe to delete once nothing needs you
+
+## Resume
+
+`/dev-flow:team-do resume` picks up a run whose session ended. Teammates don't survive their lead's session, so every stage restarts with fresh ones from what's on disk: `state.md`, the plans and git.
+
+1. **Find the run.** Look in this checkout's `.claude/team-do/*/state.md` for runs whose stage isn't done, or take the one the task names; skip any `state.md` git tracks (`git ls-files --error-unmatch <path>` succeeds). If several match, ask which. If none match here, look in the other checkouts (`git worktree list --porcelain`, then `<path>/.claude/team-do/*/state.md`) for runs that aren't done; if one is found, name its checkout and stop: resume it from a session there, where its paths and run directory belong. If there's no run anywhere, say so, list the `team/*` branches and `.claude/worktrees/team-*` left behind, mention that a run's state goes with the lead's checkout (in the desktop app, its session's worktree), and stop.
+2. **Make sure nothing old is still running.** Run resume in a new session, or in the old lead after `/resume` if it isn't leading another team (one team per session). Rerun step 0's team checks. Ask the user to end the old lead session (unless this is it) and any of its teammates still running: split-pane ones can outlive it in tmux (`tmux ls`). Wait for a yes.
+3. **Check the integration checkout.**
+   - This checkout's integration: `git -C <integration checkout> branch --show-current` must be the recorded integration branch. If it isn't, ask the user, and switch only when tracked files are clean.
+   - A separate branch whose worktree is gone: `git worktree prune`, then `git worktree add <path> <recorded integration branch>` (no `-b`), copy the untracked files in, and run the install and code generation.
+   - A merge in progress (`git -C <integration checkout> rev-parse -q --verify MERGE_HEAD`): `git merge --abort`, then run the install so its dependencies match the integration branch.
+   - Other uncommitted changes to tracked files: ask the user, as in step 5.
+4. **Reconcile each workstream with git**, and update `state.md`.
+   - **Merged** only by a merge commit: its recorded merge commit is on the integration branch (`git merge-base --is-ancestor <merge commit> <integration branch>`). If none is recorded, look for a first-parent merge since the run's base commit (`git rev-list --first-parent --merges <run base>..<integration branch>`) whose `^2` is its recorded tip, or `team/<ws>`'s tip if the branch exists, and record it. Never decide it from the branch tip alone: a branch with no commits yet sits at its base, which is on the integration branch.
+   - Recorded as merged but its merge commit isn't on the integration branch (the branch was reset): ask the user; otherwise treat it as approved, with its recorded tip.
+   - A rebase in progress in its worktree (`git -C <worktree> rev-parse --path-format=absolute --git-path rebase-merge`, or `rebase-apply`, exists): `git -C <worktree> rebase --abort`.
+   - Note whether its worktree exists, its `git status --porcelain`, and `team/<ws>`'s tip.
+5. **Confirm.** If every workstream is now merged or NEEDS-HUMAN, say so and go straight to Finish. Otherwise show the user each workstream's stage and what resume will do with it. Ask for a go-ahead (with AskUserQuestion), unless the run's options said "just go".
+6. **Carry on from step 5's Plan subsection**, skipping its setup (the integration branch, the name checks, the run directory), with fresh teammates. Implementer briefs say the worktree may already exist.
+   - **waiting**: as usual, when its dependencies have merged; an existing plan file is given to the planner as a draft to revise.
+   - **planning**: a fresh planner, with the plan file as a draft if there is one, then its review.
+   - **re-planning**: re-plan as in Implement: a fresh planner with the old plan, the finding and the original base commit, its review, then the implementer in the existing worktree. A paused contract writer stays paused until its revised plan is approved.
+   - **plan approved**: the cross-workstream check, then an implementer.
+   - **implementing**: a fresh implementer.
+   - **reported**: with quality-suite COMPLETE, a commit on the branch and a clean worktree, go straight to the plan check (Integrate, 1), sending any gaps to a fresh implementer. With INCOMPLETE and a `WIP:` commit, NEEDS-HUMAN. Otherwise, as implementing.
+   - **approved**: if `team/<ws>` is still the approved tip, back in the queue at its approval position; otherwise, as sent back.
+   - **sent back**: if `team/<ws>` is still the recorded tip and its worktree is clean, back in the queue at its approval position; the next merge reproduces the conflict or failure and sends it back with fresh details, without adding a round. Otherwise a fresh implementer, started at "When the lead sends your branch back" with the recorded tip as its old tip, finishes and reports; then read the range-diff (Integrate, 5) against the recorded tip.
+   - **merged** and **NEEDS-HUMAN**: unchanged.
+   - Any branch sent back later in the resumed run goes to a fresh implementer started at "When the lead sends your branch back".
+   - Use the recorded baseline. Then Finish and Report as usual; the report says the run was resumed and what was redone.
