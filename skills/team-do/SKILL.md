@@ -11,6 +11,8 @@ The task: $ARGUMENTS
 
 If the task is `resume`, or `resume <run>` naming an existing run, go to **Resume**.
 
+**After your context is compacted**, before you act: reread this file (`${CLAUDE_SKILL_DIR}/SKILL.md`) in full, then the run's `state.md` (step 5). After compaction Claude Code keeps only the start of a skill, and drops it altogether once newer skills, such as the quality-suite runs, fill the space it keeps.
+
 ## Options in the task
 
 The task is free text. Besides the work itself, it can set any of these in plain words, and what it says wins over the defaults below:
@@ -83,7 +85,7 @@ Create the run directory `<lead's checkout>/.claude/team-do/<short-task-name>/`,
 
 ### Keep the run state
 
-Write `<run directory>/state.md` now, and update it whenever a value in it changes, so a later session can resume the run (see Resume): at the latest each time you spawn a teammate, a plan is approved, an implementer reports, a quality-suite ends, you approve, merge or send back a branch or hold one as NEEDS-HUMAN, and the baseline runs, before your next step. A stale row makes resume redo work or skip it. It records only what git can't tell you; git wins where they disagree. After your context is compacted, reread it before you act. Its sections:
+Write `<run directory>/state.md` now, and update it whenever a value in it changes, so a later session can resume the run (see Resume): at the latest each time you spawn a teammate, a plan is approved, an implementer reports, a quality-suite ends, you approve, merge or send back a branch or hold one as NEEDS-HUMAN, and the baseline runs, before your next step. A stale row makes resume redo work or skip it. It records only what git can't tell you; git wins where they disagree. Its first line: "After compaction, reread `<team-do's SKILL.md>` in full, then this file, before you act", with the absolute path of this skill file filled in (in a team-do-pr run, team-do-pr's SKILL.md first, then team-do's). Its sections:
 
 - **Run**: the run stage (running, or done); the task in the user's words and its options; the lead's checkout and the integration checkout (absolute paths), the integration branch, the original branch and whether the run created the branch; the run's base commit (the integration branch's commit now); the untracked files the tests need; the baseline's results.
 - **Breakdown**, as confirmed: the workstreams with their goals, files, shared files and dependencies, and the contracts word for word. A contract change rewrites it here.

@@ -11,6 +11,8 @@ The task: $ARGUMENTS
 
 If the task starts with `continue`, go to **Continue**. If it is `resume`, or `resume <run>` naming an existing run, go to **Resume**. Otherwise read `${CLAUDE_SKILL_DIR}/../team-do/SKILL.md` in full and lead it, with the differences below. If it can't be read, stop and say so.
 
+**After your context is compacted**, before you act: reread this file (`${CLAUDE_SKILL_DIR}/SKILL.md`) and `${CLAUDE_SKILL_DIR}/../team-do/SKILL.md` in full, then the run's `state.md`. team-do came in through a file read, so nothing brings it back after compaction, and this skill may be cut short or dropped. `continue` has no run state: reread this file only.
+
 Each workstream becomes its own PR, the way a team works: you review and merge on GitHub, and `continue` keeps the rest up to date. team-do's merge queue still runs, as a private rehearsal: it proves the workstreams work together, and resolves their conflicts once, before anything is published. Workstreams whose changes conflict, or that depend on each other, become a **stack** (each PR based on the one below it, carrying the rehearsal's fixes); the rest are independent PRs on the base.
 
 **Options:** team-do's, plus **independent PRs** ("independent PRs", "don't stack"): every PR on the base, stacked only on a single declared dependency, and conflicts between them resolved again at rebuild and by `continue`. Choose it when you need to merge overlapping work in any order.
