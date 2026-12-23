@@ -1,7 +1,6 @@
 ---
 name: lets-do
 description: Start planning a new piece of work with the user's standing defaults - the clean-code and code-modularizer skills read up front and applied throughout the plan, and a /quality-suite pass as a quality gate. Invoked as /dev-flow:lets-do followed by the task; anything the user says in the task overrides these defaults.
-disable-model-invocation: true
 ---
 
 # Let's do
@@ -95,7 +94,7 @@ Add a quality-suite pass to the plan's quality gates (add a quality-gates sectio
 
 If the task names one ("use quality-suite-lite", "full quality-suite"), use it and write the gate as **the user's choice**. Otherwise choose from the plan itself, write the gate as **chosen by size**, and give the reason in one line:
 
-- **lite** (`dev-flow:quality-suite` with args `lite`; `/dev-flow:quality-suite-lite` is only the user's shortcut, which Claude can't invoke) when the file map shows a small, contained change: roughly under 100 changed lines, a handful of files, and no new modules.
+- **lite** (`dev-flow:quality-suite` with args `lite`) when the file map shows a small, contained change: roughly under 100 changed lines, a handful of files, and no new modules.
 - **full** (`dev-flow:quality-suite`) otherwise, and always when the change is risky whatever its size: a public API, data or migrations, or anything the user calls critical.
 
 The user approves the choice with the plan. If lite was chosen by size and the finished change turns out bigger than planned, the lite run switches to the full suite on its own; lite as the user's choice stays lite.

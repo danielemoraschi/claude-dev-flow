@@ -1,7 +1,6 @@
 ---
 name: team-do-pr
 description: Run a team-do agent team, then open one PR per workstream instead of one integrated branch - workstreams whose changes conflict, or that depend on each other, become a stack carrying the rehearsal's conflict fixes; the rest are independent PRs ("independent PRs" opts out of stacking). Opened ready for review after a final confirmation. The lead rehearses the merge queue privately first, so the combined result is proven. Invoked as /dev-flow:team-do-pr followed by the task; /dev-flow:team-do-pr continue later rebases, retargets and restacks what your merges leave behind and says what's ready. /dev-flow:team-do-pr resume picks up an interrupted run, up to publishing. Never merges a PR.
-disable-model-invocation: true
 argument-hint: "[task, plan path, or 'the plan above'] [options] | continue | resume [run]"
 ---
 

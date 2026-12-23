@@ -1,7 +1,6 @@
 ---
 name: team-do
 description: Split a piece of work into parallel workstreams and run them with an agent team - you lead and coordinate; each workstream is planned by a teammate on Opus at high effort using lets-do, given a second correctness pass and an independent adversarial review, then implemented by a teammate at medium effort in its own worktree and validated with quality-suite, which the lead has a subagent run on each branch, then merged one at a time through a queue, rebasing on conflict or failing checks. Works out the workstreams and team size from the task or the plan already in the conversation. Invoked as /dev-flow:team-do followed by the task or a pointer to the plan; anything the user says in the task overrides these defaults. `/dev-flow:team-do resume` picks up an interrupted run.
-disable-model-invocation: true
 argument-hint: "[task, plan path, or 'the plan above'] [options in plain words, e.g. 4 teammates] | resume [run]"
 ---
 

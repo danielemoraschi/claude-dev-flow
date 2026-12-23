@@ -4,11 +4,11 @@ A Claude Code plugin for planning and finishing changes.
 
 | Command | What it does | Who starts it |
 |---|---|---|
-| `/dev-flow:lets-do` | Plans a task with clean-code and modularity built in, plus a quality-suite gate | You only |
-| `/dev-flow:team-do` | Splits work into parallel workstreams and runs them with an agent team | You only |
-| `/dev-flow:team-do-pr` | Like team-do, but opens one PR per workstream, stacking the ones that conflict or depend on each other, and keeps them up to date as you merge (`continue`) | You only |
+| `/dev-flow:lets-do` | Plans a task with clean-code and modularity built in, plus a quality-suite gate | You, or Claude when the work calls for it |
+| `/dev-flow:team-do` | Splits work into parallel workstreams and runs them with an agent team | You, or Claude when the work calls for it |
+| `/dev-flow:team-do-pr` | Like team-do, but opens one PR per workstream, stacking the ones that conflict or depend on each other, and keeps them up to date as you merge (`continue`) | You, or Claude when the work calls for it |
 | `/dev-flow:quality-suite` | Runs the full pre-merge review chain on the branch, fixing as it goes | You, or Claude when you ask to get a change ready to merge |
-| `/dev-flow:quality-suite-lite` | Same chain, one pass each and no independent reviewer: for small changes | You only |
+| `/dev-flow:quality-suite-lite` | Same chain, one pass each and no independent reviewer: for small changes | You, or Claude when you ask for lite |
 | `/dev-flow:clean-code` | Readability pass: naming, function size, comments, error handling | You, or Claude when relevant |
 | `/dev-flow:code-modularizer` | Splits large or mixed-purpose files into small, focused modules | You, or Claude when relevant |
 
@@ -181,7 +181,7 @@ get this ready to merge
 | independent verification | runs | skipped |
 | lint, typecheck, tests, CLAUDE.md's gates | runs | the same |
 
-Use it for small, contained changes: roughly under 100 changed lines, a handful of files, no new modules. On a bigger diff it says so and recommends the full suite, then runs what you asked for. When Claude starts quality-suite on its own, it always runs the full chain. lets-do can pick lite for a small plan (Claude runs it as `/dev-flow:quality-suite lite`; `/dev-flow:quality-suite-lite` is your shortcut); if the finished change turns out bigger than planned, that lite run switches to the full suite. Naming one in the task ("use quality-suite-lite", "full quality-suite") always wins, and a lite you chose stays lite. team-do's lead runs the full suite on each workstream unless the task asks for lite.
+Use it for small, contained changes: roughly under 100 changed lines, a handful of files, no new modules. On a bigger diff it says so and recommends the full suite, then runs what you asked for. When Claude starts quality-suite on its own, it always runs the full chain. lets-do can pick lite for a small plan (it runs `/dev-flow:quality-suite lite`, the same thing as `/dev-flow:quality-suite-lite`); if the finished change turns out bigger than planned, that lite run switches to the full suite. Naming one in the task ("use quality-suite-lite", "full quality-suite") always wins, and a lite you chose stays lite. team-do's lead runs the full suite on each workstream unless the task asks for lite.
 
 ```
 /dev-flow:quality-suite-lite
