@@ -9,6 +9,7 @@ Keep every file small and about one thing. Smaller files are easier to read, tes
 
 ## Defaults
 
+- Cut before you split: remove dead code and layers that only pass a call along, rather than giving them a file.
 - Target 100-200 lines per file; split before a file passes about 300.
 - One concept per file: a reader should be able to say what the file is for in one short phrase.
 - When unsure, slightly more files beats slightly larger ones, but keep related code close (same directory) before scattering it.
@@ -26,7 +27,7 @@ When designing new code (e.g. in a plan), do the same up front: name each file, 
 
 ## Common extractions
 
-These are typical; match the project's existing structure and naming over these.
+These are typical when a file needs splitting, and none is a reason to split; match the project's existing structure and naming over these.
 
 - **Pure logic** (calculations, parsing, formatting) out of components, handlers or classes into its own module.
 - **Stateful logic** into its own unit: a React custom hook (`useThing.ts`), a service class, a store.

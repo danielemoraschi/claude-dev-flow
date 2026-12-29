@@ -9,6 +9,10 @@ The goal is code another developer can read, trust and change without asking the
 
 When reviewing, fix what's clearly better and leave the rest; don't churn code just to match a rule. Each change should make the code easier to read, not merely different.
 
+## Less code first
+
+The simplest code that does the job is the cleanest. Everything below shapes code that needs to exist; none of it is a reason to add more. Don't extract a function, class or interface unless it removes duplication, hides real complexity, or names something a reader wouldn't get at a glance. A function beats a class with one method, and a direct call beats a class that only passes it along.
+
 ## Names
 
 - A name says why the thing exists and how it's used: `retryDelayMs`, not `d` or `val2`.
@@ -21,7 +25,7 @@ When reviewing, fix what's clearly better and leave the rest; don't churn code j
 
 - Small, and doing one thing. If you can describe it with "and", it's probably two functions.
 - One level of abstraction per function: a function that orchestrates steps shouldn't also be fiddling with string offsets.
-- Few arguments. Zero to two is comfortable; three or more suggests a missing object or a function doing too much. Boolean flag arguments usually mean two functions.
+- Few arguments. Zero to two is comfortable; three or more may mean a function doing too much (don't invent a class just to shorten the list). Boolean flag arguments usually mean two functions.
 - No hidden side effects: a function named `getX` shouldn't write anything.
 - Read top-down: callers above callees, so the file reads like an outline that gets more detailed as you go.
 
@@ -59,10 +63,11 @@ When reviewing, fix what's clearly better and leave the rest; don't churn code j
 
 ## Smells to watch for
 
-Duplication; long functions or files; long argument lists; code that's hard to change in one place without breaking another; dead code; vague names; needless cleverness or speculative generality.
+Duplication; long functions or files; long argument lists; code that's hard to change in one place without breaking another; dead code; vague names; needless cleverness or speculative generality; abstraction that adds no value (one implementation, one caller, nothing hidden).
 
 ## Quick checklist
 
+- Could the same job be done with less code?
 - Does each function do one thing, at one level of abstraction?
 - Would a newcomer understand every name without reading the implementation?
 - Could any comment be replaced by a better name or a small function?

@@ -81,7 +81,7 @@ Work out which diff the suite covers before running anything:
 - Otherwise find the base: the branch the project merges into (check the project's CLAUDE.md, e.g. `next`, otherwise `main`/`master`). Use `git merge-base HEAD <base>`.
 - The scope is the committed branch diff plus uncommitted and staged changes, plus new untracked files (`git ls-files --others --exclude-standard`), which `git diff` doesn't show.
 - Record the size: `git diff --stat <merge-base>` (files changed, lines added/removed), adding the untracked files to the count.
-- Note the plan or task the change implements, if the caller gives one or this conversation has one (its path or its text): step 6 checks the code against it.
+- Note the plan or task the change implements, if the caller gives one or this conversation has one (its path or its text): step 6 checks the code against it. Start the declined list with the plan's Not building items.
 - Keep every step on this scope. Some skills review only the uncommitted diff by default, so when the scope includes commits, pass it to each step explicitly (the base branch or commit range, or the changed paths, in whatever form that skill's arguments take).
 
 In lite mode, check the diff is still small (roughly up to 100 changed lines, 5 files, and no new source modules). If it isn't:
@@ -131,7 +131,7 @@ The steps so far ran in your own stream: you fixed what they found and decided w
 
 1. Skip this for a trivial diff (one file, under about 20 changed lines), or when the request says "no verification"; say which in the report.
 2. Start the `dev-flow:change-reviewer` agent as a subagent, without a `name` (with agent teams enabled, a named subagent launches as a teammate). Its brief: the scope (base, range or changed paths, and whether uncommitted changes are included), the plan or task from step 0, the skills directory `${CLAUDE_SKILL_DIR}/..`, and a summary of this run so far: passes per step and every finding declined, with why. If that agent type isn't available in this session (a plugin update only loads agents after a restart), start an unnamed general-purpose subagent instead, told to read `${CLAUDE_SKILL_DIR}/../../agents/change-reviewer.md` and act as that agent, including its tool limits (don't edit, write or create files), with the same brief. If neither is possible, say verification was skipped and why.
-3. Fix each blocking and should-fix finding in place, or dispute it with a reason grounded in the code. Fix the nits that are clearly right.
+3. Fix each blocking and should-fix finding in place, or dispute it with a reason grounded in the code. Fix the nits that are clearly right. Ask the user about any decision the reviewer leaves to them, or list it in the report if they can't be reached.
 4. If any blocking or should-fix finding was fixed or disputed, start a fresh reviewer the same way, adding round 1's findings and your response to each. Two rounds at most. If the user asks for another review pass, start a fresh change-reviewer whose brief says the user asked for it, with the earlier rounds' findings; it's extra to the two rounds. Handle its findings as in items 3 and 5 (a blocking finding you dispute goes to the user), then rerun step 7 and update the report if anything changed.
 5. A blocking finding still held after the last round makes the run INCOMPLETE. Should-fix findings still held go in the report, for the user to decide.
 
@@ -143,6 +143,7 @@ Then, if the change is user-visible and the project can be run (a dev server, a 
 
 ## Ground rules
 
+- **Keep the change small.** Fix each finding with as little code as possible, and never add an abstraction to satisfy one. Decline a finding about a rare case whose harm is minor or recoverable when its fix costs more code than it's worth, saying what happens without it; if a skill already applied such a fix, take it back out. Never decline a security hole, data loss or broken behaviour the task asked for on these grounds.
 - If a skill in the chain can't be invoked (not available, or it errors), skip it and say so in the report; don't substitute a different one, or your own reading, for it. For steps 2, 4, 5 and 7 that's a couldn't-run skip, and the run is INCOMPLETE (see "What running a step means").
 - Don't commit, push or merge; that's the user's part, after the run.
 - Follow the project's CLAUDE.md where it adds to or narrows these steps.
@@ -154,6 +155,7 @@ Only once every step has run (or been deliberately skipped), end with a short su
 Say a change went through the quality suite only when this report says COMPLETE.
 
 - scope: base branch, files and lines changed
+- size: source and test lines added and removed, counted separately, before the run and after it, against the plan's total if it has one; what grew the change, if it grew
 - per step: how it ran ("Skill: simplify, 2 passes", "Skill: clean-code, 3 fixes", "agent: change-reviewer, 1 round", "ran: npm test") or the skip and its kind ("skipped (rule): no security surface", "skipped (couldn't run): code-review errored"), why it stopped (settled, or hit the cap), and what it changed. A step with no such line didn't run
 - findings left unfixed or declined, with the reason, especially from code-review; in lite mode, a material leftover from a single pass is listed with "consider the full suite"
 - verification: rounds, verdict, findings by grade, what was fixed, and what's still held and why

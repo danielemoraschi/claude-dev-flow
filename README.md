@@ -31,6 +31,7 @@ To get a newer version later: `/plugin marketplace update dev-flow`, then start 
 
 Plans the task the way you'd want it built. Before designing anything, Claude reads the clean-code and code-modularizer skills, on every run, and says so with their line counts. The plan then has a fixed shape, so the decisions are visible and a missing one stands out:
 
+- the **plainest version**: the simplest design that does the job and its estimated lines, then the plan's own total, with what forces anything beyond it;
 - **design decisions**: each clean-code and modularity decision, the rule it applies and the step it lands in, so you can see where the skills shaped the plan;
 - **not building**: what the plan deliberately leaves out, one line each, so you can veto a cut;
 - a **file map**: every new or changed file, the one concept it holds, its measured current size and its expected size, with any file that would grow too big split as part of the plan;
@@ -50,7 +51,7 @@ Claude then checks the plan itself and has the `plan-reviewer` agent attack it (
 ```
 
 - Anything in the task overrides the defaults: "ignore code-modularizer", "skip clean-code", "no quality-suite", "no plan review", "question the scope" (it pushes back on parts of the task the need doesn't justify before planning).
-- It plans the smallest complete change: for each piece it takes the first option that fully works (not building it at all, something already in the codebase, the standard library, an installed dependency, one line, and only then new code), while still reaching every caller, test and fixture the change breaks. It never cuts validation, error handling, security or accessibility. It fixes root causes: a workaround only when the cause is out of reach or you agree, listed as a follow-up. And every plan tells whoever implements it to stop and get the plan revised (re-reviewed, with your OK) if the code shows a design decision, the file map or a contract is wrong.
+- Its first rule is as little code as possible (KISS, YAGNI), ahead of clean-code and code-modularizer. It starts from the plainest design that works and adds only what the task, the project's rules or safety force; protections for rare, harmless cases go in *not building*. For each piece it takes the first option that fully works (not building it at all, something already in the codebase, the standard library, an installed dependency, one line, and only then new code), while still reaching every caller, test and fixture the change breaks. It never cuts validation at trust boundaries, error handling that prevents data loss, security or accessibility, but builds them in their plainest form. It fixes root causes: a workaround only when the cause is out of reach or you agree, listed as a follow-up. And every plan tells whoever implements it to stop and get the plan revised (re-reviewed, with your OK) if the code shows a design decision, the file map or a contract is wrong.
 - The project's CLAUDE.md wins over the generic advice (file-size limits, layering, naming).
 - With no task, it asks what to do.
 
@@ -65,7 +66,7 @@ Runs a piece of work as an [agent team](https://code.claude.com/docs/en/agent-te
 5. Each workstream then gets an **implementer** teammate (medium effort). The implementer builds the plan in its own worktree, checks it with lint, typecheck and the tests it touches, and commits on its own branch.
 6. The lead checks each branch against its plan (file map, design decisions, contracts), then has a subagent of its own run quality-suite on it, one branch at a time, and commits its fixes: in a team, the subagents quality-suite starts can't report back to a teammate, a subagent of the lead's gets them back and keeps the suite out of the lead's context, and one suite at a time keeps full test runs from clashing. The lead merges the approved ones one at a time as they're ready, like a merge queue, testing each merge. A branch that conflicts or breaks the tests goes back to its implementer to rebase and fix, twice at most (trivial conflicts don't count). A workstream that can't be settled stays on its branch as **needs-human**, with the decision you need to make; the rest still merge. Pushing and opening a PR are left to you.
 
-The planners, the plan reviewers and each branch's quality-suite all apply lets-do's smallest-complete-change rules, and the report lists each workstream's cuts. "question the scope" makes the lead push back on parts of the task at the confirmation, before spawning anyone.
+The planners, the plan reviewers and each branch's quality-suite all apply lets-do's as-little-code-as-possible rules, the lead sends back code a plan didn't name, and the report lists each workstream's cuts. "question the scope" makes the lead push back on parts of the task at the confirmation, before spawning anyone.
 
 ```
 /dev-flow:team-do implement the plan above
@@ -167,6 +168,7 @@ get this ready to merge
 - The scope defaults to everything on the branch since it left the base branch: commits, staged and unstaged changes, and new files.
 - Running it on a commit that's already merged reviews just that change, and puts the fixes on a new short-lived branch.
 - It asks you only for decisions that are genuinely yours, such as a change to public API or two designs with real trade-offs. Everything else it fixes.
+- Fixes are kept as small as possible, and it declines fixes for rare, harmless cases that cost more code than they're worth. The report shows how much the run grew or shrank the change.
 - The report starts with `COMPLETE` or `INCOMPLETE`, and shows how each step ran (which skill, how many passes). A core step (simplify, code-review, clean-code, verify, and security-review when the diff needs it) that wasn't run through its skill, because it's missing, failed or Claude did the work itself instead, makes the run `INCOMPLETE`. It never commits, pushes or merges.
 
 ### Lite, for small changes
@@ -237,7 +239,7 @@ For planning in your own session, lets-do is usually the better fit. The planner
 
 ## Credits
 
-The smallest-complete-change rules in lets-do and the reviewers are adapted from [ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert (MIT).
+The as-little-code-as-possible rules in lets-do and the reviewers are adapted from [ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert (MIT).
 
 ## License
 
